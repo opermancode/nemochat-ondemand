@@ -1,0 +1,9 @@
+{
+  "name": "nemochat-lambda-login-spawn",
+  "version": "1.0.0",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.600.0",
+    "@aws-sdk/client-ecs": "^3.600.0",
+    "bcryptjs": "^2.4.3"
+  }
+}

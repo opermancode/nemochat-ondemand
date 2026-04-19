@@ -1,0 +1,8 @@
+node_modules/
+*.zip
+.env
+.env.local
+/tmp/
+*.log
+.DS_Store
+/infra/*-final.json

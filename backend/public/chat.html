@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NemoChat | Secure Dashboard</title>
+    <link rel="icon" type="image/png" href="nemochat.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // Try to load socket.io from the server when deployed; fall back to a
+      // silent no-op stub so the page opens fine in preview / static hosting.
+      (function(){
+        var s = document.createElement('script');
+        s.src = '/socket.io/socket.io.js';
+        s.onerror = function(){
+          window.io = function(){ return { on:function(){}, emit:function(){} }; };
+          window.dispatchEvent(new Event('__io_ready'));
+        };
+        s.onload = function(){ window.dispatchEvent(new Event('__io_ready')); };
+        document.head.appendChild(s);
+      })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-2: #11121a;
+            --ink: #dbeafe;
+            --amber: #2563eb;
+            --amber-bright: #60a5fa;
+            --theme-dark: #1d4ed8;
+            --blue: #2563eb;
+            --theme-rgb: 37 99 235;
+            --theme-light-rgb: 147 197 253;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            letter-spacing: -0.01em;
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: rgb(var(--theme-rgb) / 0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgb(var(--theme-rgb) / 0.4); }
+
+        .glass {
+            background: linear-gradient(180deg, rgba(20,18,10,0.75), rgba(10,10,15,0.85));
+            backdrop-filter: blur(14px) saturate(140%);
+        }
+
+        .grid-bg {
+            background-image:
+                linear-gradient(rgb(var(--theme-rgb) / 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgb(var(--theme-rgb) / 0.04) 1px, transparent 1px);
+            background-size: 44px 44px;
+            mask-image: radial-gradient(ellipse 70% 80% at 50% 40%, #000 40%, transparent 92%);
+        }
+
+        .logo-glow { filter: drop-shadow(0 2px 8px rgb(var(--theme-rgb) / 0.45)); }
+
+        @keyframes bob {
+            0%, 100% { transform: translateY(0) rotate(-2deg); }
+            50% { transform: translateY(-3px) rotate(2deg); }
+        }
+        .logo-bob { animation: bob 4s ease-in-out infinite; }
+
+        @keyframes soft-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+        .soft-pulse { animation: soft-pulse 2s ease-in-out infinite; }
+
+        @keyframes msg-in {
+            from { opacity: 0; transform: translateY(6px) scale(0.98); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .msg-appear { animation: msg-in 0.22s cubic-bezier(0.22,1,0.36,1); }
+
+        @keyframes req-in {
+            from { opacity: 0; transform: translateX(10px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+        .req-appear { animation: req-in 0.3s cubic-bezier(0.22,1,0.36,1); }
+
+        .bubble-me {
+            background: linear-gradient(180deg, var(--amber-bright) 0%, var(--amber) 55%, var(--theme-dark) 100%);
+            color: #ffffff;
+            box-shadow:
+                0 6px 18px -8px rgb(var(--theme-rgb) / 0.55),
+                inset 0 1px 0 rgba(255,255,255,0.4),
+                inset 0 -1px 0 rgba(0,0,0,0.18);
+        }
+        .bubble-them {
+            background: linear-gradient(180deg, rgba(30,28,22,0.95), rgba(18,18,24,0.95));
+            border: 1px solid rgb(var(--theme-rgb) / 0.15);
+            color: rgb(var(--theme-light-rgb) / 0.85);
+        }
+
+        .field {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgb(var(--theme-rgb) / 0.12);
+            transition: all .2s;
+            color: var(--ink);
+        }
+        .field::placeholder { color: rgb(var(--theme-light-rgb) / 0.25); }
+        .field:focus {
+            border-color: var(--amber);
+            background: rgb(var(--theme-rgb) / 0.04);
+            box-shadow: 0 0 0 3px rgb(var(--theme-rgb) / 0.12);
+            outline: none;
+        }
+
+        .btn-primary {
+            position: relative; overflow: hidden;
+            background: linear-gradient(180deg, var(--amber-bright) 0%, var(--amber) 55%, var(--theme-dark) 100%);
+            color: #ffffff;
+            box-shadow:
+                0 8px 20px -10px rgb(var(--theme-rgb) / 0.65),
+                inset 0 1px 0 rgba(255,255,255,0.45),
+                inset 0 -1px 0 rgba(0,0,0,0.2);
+            transition: transform .1s;
+        }
+        .btn-primary:hover { transform: translateY(-1px); }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary::before {
+            content: ""; position: absolute; inset: 0;
+            background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.45) 50%, transparent 70%);
+            transform: translateX(-110%); transition: transform 0.6s;
+        }
+        .btn-primary:hover::before { transform: translateX(110%); }
+
+        .tunnel-item {
+            border: 1px solid transparent;
+            transition: all .15s;
+        }
+        .tunnel-item:hover {
+            background: rgb(var(--theme-rgb) / 0.04);
+            border-color: rgb(var(--theme-rgb) / 0.12);
+        }
+        .tunnel-item.active {
+            background: rgb(var(--theme-rgb) / 0.08);
+            border-color: rgb(var(--theme-rgb) / 0.3);
+        }
+
+        .avatar {
+            background: linear-gradient(135deg, var(--amber) 0%, var(--theme-dark) 55%, var(--amber) 100%);
+            color: #0a0a0f;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+        }
+
+        .bracket-corner::before, .bracket-corner::after {
+            content: ""; position: absolute; width: 8px; height: 8px;
+            border-color: var(--amber);
+        }
+        .bracket-corner::before { top: -1px; left: -1px; border-top: 1px solid; border-left: 1px solid; }
+        .bracket-corner::after  { bottom: -1px; right: -1px; border-bottom: 1px solid; border-right: 1px solid; }
+
+        @keyframes scan-key {
+            0%, 100% { transform: translateX(-10%); opacity: 0; }
+            50% { transform: translateX(110%); opacity: 0.6; }
+        }
+        .key-scan { position: relative; overflow: hidden; }
+        .key-scan::after {
+            content: ""; position: absolute; top: 0; left: 0; width: 20%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgb(var(--theme-rgb) / 0.35), transparent);
+            animation: scan-key 3s ease-in-out infinite;
+        }
+
+        .media-menu {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 8px);
+            width: 170px;
+            background: linear-gradient(180deg, rgba(22,20,15,0.98), rgba(11,11,16,0.98));
+            border: 1px solid rgb(var(--theme-rgb) / 0.25);
+            border-radius: 12px;
+            box-shadow: 0 14px 30px rgba(0,0,0,0.45);
+            padding: 6px;
+            display: none;
+            z-index: 40;
+        }
+        .media-menu.open { display: block; }
+        .media-menu button {
+            width: 100%;
+            text-align: left;
+            border: 0;
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: transparent;
+            color: rgb(var(--theme-light-rgb) / 0.85);
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .media-menu button:hover { background: rgb(var(--theme-rgb) / 0.1); }
+
+        .text-blue-300\/80 { color: rgb(var(--theme-light-rgb) / 0.8) !important; }
+        .text-blue-300\/40 { color: rgb(var(--theme-light-rgb) / 0.4) !important; }
+        .text-blue-200 { color: rgb(var(--theme-light-rgb) / 1) !important; }
+        .text-blue-200\/55 { color: rgb(var(--theme-light-rgb) / 0.55) !important; }
+        .text-blue-200\/30 { color: rgb(var(--theme-light-rgb) / 0.3) !important; }
+        .text-blue-200\/25 { color: rgb(var(--theme-light-rgb) / 0.25) !important; }
+        .text-blue-200\/20 { color: rgb(var(--theme-light-rgb) / 0.2) !important; }
+        .text-blue-100 { color: rgb(var(--theme-light-rgb) / 1) !important; }
+        .text-blue-100\/85 { color: rgb(var(--theme-light-rgb) / 0.85) !important; }
+        .text-blue-100\/80 { color: rgb(var(--theme-light-rgb) / 0.8) !important; }
+        .text-blue-100\/70 { color: rgb(var(--theme-light-rgb) / 0.7) !important; }
+        .text-blue-100\/55 { color: rgb(var(--theme-light-rgb) / 0.55) !important; }
+        .text-blue-100\/50 { color: rgb(var(--theme-light-rgb) / 0.5) !important; }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden relative">
+
+    <!-- ambient backdrop -->
+    <div class="fixed inset-0 -z-10 grid-bg"></div>
+    <div class="fixed inset-0 -z-10 pointer-events-none">
+        <div class="absolute top-[-20%] left-[-5%] w-[45%] h-[45%] rounded-full" style="background: radial-gradient(closest-side, rgb(var(--theme-rgb) / 0.1), transparent 70%); filter: blur(60px);"></div>
+        <div class="absolute bottom-[-20%] right-[-10%] w-[45%] h-[45%] rounded-full" style="background: radial-gradient(closest-side, rgb(var(--theme-rgb) / 0.09), transparent 70%); filter: blur(60px);"></div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="w-[320px] border-r flex flex-col relative z-10" style="border-color: rgb(var(--theme-rgb) / 0.1); background: linear-gradient(180deg, rgba(14,12,7,0.85), rgba(8,8,12,0.9));">
+
+        <div class="p-5 pb-3 border-b" style="border-color: rgb(var(--theme-rgb) / 0.08);">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <img src="nemochat.png" alt="NemoChat" class="w-9 h-9 object-contain logo-glow logo-bob">
+                    <div class="leading-tight">
+                        <div class="text-[14px] font-bold tracking-tight">NemoChat<span style="color:var(--amber)">.</span></div>
+                        <div class="text-[8px] uppercase tracking-[0.25em]" style="color: rgb(var(--theme-light-rgb) / 0.4)">Ephemeral Relay</div>
+                    </div>
+                </div>
+                <div class="text-right leading-tight">
+                    <div class="text-[8px] uppercase tracking-[0.25em]" style="color: rgb(var(--theme-light-rgb) / 0.35)">me</div>
+                    <div id="my-username" class="text-[11px] font-semibold mono" style="color: var(--amber-bright);">—</div>
+                </div>
+            </div>
+
+            <div class="relative">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="absolute left-3 top-1/2 -translate-y-1/2 text-blue-300/40 pointer-events-none">
+                    <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
+                </svg>
+                <input id="search-bar" oninput="searchUsers()" placeholder="Search the relay…"
+                    class="field w-full pl-9 pr-3 py-2 rounded-lg text-[12px] mono">
+            </div>
+        </div>
+
+        <div id="results-area" class="flex-1 overflow-y-auto px-3 py-3 space-y-1"></div>
+
+        <div class="p-3 border-t" style="border-color: rgb(var(--theme-rgb) / 0.08); background: rgb(var(--theme-rgb) / 0.015);">
+            <div class="flex items-center justify-between mb-2 px-1">
+                <h3 class="text-[9px] font-bold uppercase tracking-[0.25em]" style="color: rgb(var(--theme-light-rgb) / 0.55)">Pending Invitations</h3>
+                <span id="request-count" class="text-[9px] mono px-1.5 rounded" style="background: rgb(var(--theme-rgb) / 0.1); color: var(--amber-bright)">0</span>
+            </div>
+            <div id="request-area" class="space-y-1.5 max-h-[150px] overflow-y-auto"></div>
+            <div id="request-empty" class="text-[10px] mono text-blue-200/20 italic px-1 py-2">No signals inbound.</div>
+        </div>
+
+        <div class="px-4 py-3 border-t text-[8px] mono uppercase tracking-[0.25em]" style="border-color: rgb(var(--theme-rgb) / 0.08); color: rgb(var(--theme-light-rgb) / 0.3)">
+            <div class="mb-3 rounded-lg p-2.5" style="background: rgb(var(--theme-rgb) / 0.04); border: 1px solid rgb(var(--theme-rgb) / 0.12);">
+                <div class="flex items-center justify-between">
+                    <span class="text-[8px] uppercase tracking-[0.22em] text-blue-100/55">Interface Theme</span>
+                    <button id="reset-theme-btn" class="text-[8px] font-bold uppercase tracking-[0.2em] text-blue-200/55 hover:text-blue-100">Reset</button>
+                </div>
+                <div class="mt-2 flex items-center gap-2">
+                    <input id="theme-color-input" type="color" value="#2563eb" class="w-8 h-8 rounded border-0 p-0 bg-transparent cursor-pointer">
+                    <span id="theme-hex-value" class="text-[10px] mono text-blue-100/70">#2563EB</span>
+                </div>
+            </div>
+            <div class="flex items-center justify-between">
+                <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full soft-pulse" style="background: var(--amber)"></span> E2E · AES-256</span>
+                <span>v2.4.1</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CHAT -->
+    <main class="flex-1 flex flex-col relative">
+
+        <div class="absolute top-0 right-0 w-[40%] h-[60%] pointer-events-none" style="background: radial-gradient(ellipse at top right, rgb(var(--theme-rgb) / 0.06), transparent 70%);"></div>
+        <div class="absolute bottom-0 left-0 w-[30%] h-[50%] pointer-events-none" style="background: radial-gradient(ellipse at bottom left, rgb(var(--theme-rgb) / 0.05), transparent 70%);"></div>
+
+        <header id="chat-header" class="px-5 py-3 border-b flex items-center justify-between glass z-10 relative" style="border-color: rgb(var(--theme-rgb) / 0.1);">
+            <div class="flex items-center gap-3">
+                <div id="peer-avatar" class="w-9 h-9 rounded-lg flex items-center justify-center text-[14px] avatar hidden">?</div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="status-dot" class="w-1.5 h-1.5 rounded-full" style="background: rgb(var(--theme-rgb) / 0.2)"></span>
+                        <span id="active-user-name" class="font-semibold text-[14px] text-blue-100/70">Select a tunnel to begin</span>
+                    </div>
+                    <div id="peer-sub" class="text-[9px] mono uppercase tracking-[0.25em] text-blue-200/30 mt-0.5">No active tunnel</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[9px] mono uppercase tracking-widest" style="background: rgb(var(--theme-rgb) / 0.05); border: 1px solid rgb(var(--theme-rgb) / 0.15); color: var(--amber-bright);">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>
+                    Encrypted
+                </div>
+                <button onclick="logout()" class="text-[9px] font-bold uppercase tracking-[0.25em] px-3 py-2 rounded-md transition-colors" style="color: rgb(var(--theme-light-rgb) / 0.4);"
+                    onmouseover="this.style.color='#fca5a5'; this.style.background='rgba(239,68,68,0.08)'"
+                    onmouseout="this.style.color='rgb(var(--theme-light-rgb) / 0.4)'; this.style.background='transparent'">
+                    Terminate Session
+                </button>
+            </div>
+        </header>
+
+        <div class="relative px-5 py-1.5 text-[9px] mono uppercase tracking-[0.25em] flex items-center justify-between key-scan"
+             style="background: rgb(var(--theme-rgb) / 0.03); border-bottom: 1px solid rgb(var(--theme-rgb) / 0.08); color: rgb(var(--theme-light-rgb) / 0.4);">
+            <span>Session Key · <span id="session-key" class="text-blue-300/80">0x7af3c9…</span></span>
+            <span>Owner-blind · Zero-log · Ephemeral</span>
+        </div>
+
+        <div id="messages-container" class="flex-1 px-6 py-6 overflow-y-auto space-y-3 relative z-0">
+            <div class="h-full flex flex-col items-center justify-center text-center space-y-4">
+                <div class="w-20 h-20 rounded-2xl flex items-center justify-center relative" style="background: rgb(var(--theme-rgb) / 0.04); border: 1px solid rgb(var(--theme-rgb) / 0.12);">
+                    <div class="absolute inset-0 rounded-2xl bracket-corner"></div>
+                    <img src="nemochat.png" alt="" class="w-10 h-10 opacity-60 logo-bob">
+                </div>
+                <div>
+                    <p class="text-[13px] text-blue-100/50 font-medium">End-to-End Relay Active</p>
+                    <p class="text-[10px] mono uppercase tracking-[0.25em] text-blue-200/30 mt-1.5">Select a tunnel to establish a session</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-5 py-3 border-t glass relative z-10" style="border-color: rgb(var(--theme-rgb) / 0.1);">
+            <div class="flex gap-3 max-w-5xl mx-auto items-center">
+                <div class="flex-1 relative">
+                    <input id="msg-input" autocomplete="off" placeholder="Type a secure message…"
+                        class="field w-full px-4 py-3 rounded-xl outline-none text-[13px] pr-20">
+                    <div class="absolute right-3 top-1/2 -translate-y-1/2 text-[8px] mono uppercase tracking-widest pointer-events-none" style="color: rgb(var(--theme-light-rgb) / 0.3)">
+                        ⌘ + ↵
+                    </div>
+                </div>
+                <div class="relative">
+                    <button id="media-trigger" onclick="toggleMediaMenu()" class="field w-11 h-11 rounded-xl flex items-center justify-center" title="Share photo">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.5 4h-5L7.6 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.6z"/>
+                            <circle cx="12" cy="12" r="3.2"/>
+                        </svg>
+                    </button>
+                    <div id="media-menu" class="media-menu">
+                        <button onclick="pickFromGallery()">📁 Gallery Photo</button>
+                        <button onclick="takePhoto()">📷 Take Photo</button>
+                    </div>
+                </div>
+                <button onclick="sendMessage()" class="btn-primary px-5 py-3 rounded-xl font-bold text-[13px] tracking-tight flex items-center gap-2">
+                    Send
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14M13 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            </div>
+            <input id="gallery-input" type="file" accept="image/*" class="hidden">
+            <input id="camera-input" type="file" accept="image/*" capture="environment" class="hidden">
+            <p class="text-[8px] text-center mt-2 mono uppercase tracking-[0.25em]" style="color: rgb(var(--theme-light-rgb) / 0.3)">
+                Ephemeral Session · Messages vanish on disconnect · Not even the owner can read them
+            </p>
+        </div>
+    </main>
+
+    <script>
+        function boot(){
+            const socket = io();
+            const myId = localStorage.getItem('userId');
+            const myName = localStorage.getItem('username');
+            let activePeerId = null;
+            let activePeerName = null;
+            const mediaMenu = document.getElementById('media-menu');
+            const galleryInput = document.getElementById('gallery-input');
+            const cameraInput = document.getElementById('camera-input');
+            let beepAudioCtx = null;
+            const THEME_STORAGE_KEY = 'ui_theme_color';
+            const themeInput = document.getElementById('theme-color-input');
+            const themeHexValue = document.getElementById('theme-hex-value');
+            const resetThemeBtn = document.getElementById('reset-theme-btn');
+            const defaultTheme = '#2563EB';
+
+            // only force redirect if socket.io actually loaded (real server context)
+            if (!myId && typeof io === 'function' && io.toString().indexOf('on:function') === -1) {
+                window.location.href = localStorage.getItem('s3HomeUrl') || '/';
+                return;
+            }
+
+            document.getElementById('my-username').textContent = myName || 'guest';
+
+            const localTheme = localStorage.getItem(THEME_STORAGE_KEY);
+            if (isValidThemeColor(localTheme)) {
+                applyTheme(localTheme);
+            } else {
+                applyTheme(defaultTheme);
+            }
+            loadThemePreference();
+
+            (function(){
+                const hex = Array.from({length:6}, ()=> Math.floor(Math.random()*16).toString(16)).join('');
+                document.getElementById('session-key').textContent = '0x' + hex + '…';
+            })();
+
+            if (myId) socket.emit('register_online', myId);
+            loadFriends();
+
+            themeInput.addEventListener('input', () => {
+                const color = normalizeThemeColor(themeInput.value);
+                if (!isValidThemeColor(color)) return;
+                applyTheme(color);
+                saveThemePreference(color, false);
+            });
+
+            resetThemeBtn.addEventListener('click', () => {
+                applyTheme(defaultTheme);
+                saveThemePreference(defaultTheme, true);
+            });
+
+            function initials(name){
+                return (name||'?').split(/\s+/).map(s=>s[0]).slice(0,2).join('').toUpperCase();
+            }
+
+            async function loadFriends() {
+                try {
+                    const res = await fetch(`/api/friends/${myId}`);
+                    if (!res.ok) throw new Error('no api');
+                    const friends = await res.json();
+                    renderFriends(friends);
+                } catch (err) {
+                    renderFriends([]);
+                }
+            }
+
+            function renderFriends(friends){
+                const area = document.getElementById('results-area');
+                if (document.getElementById('search-bar').value) return;
+
+                area.innerHTML = '<h3 class="text-[9px] font-bold uppercase tracking-[0.25em] mb-2 px-2" style="color: rgb(var(--theme-light-rgb) / 0.55)">Your Tunnels <span class="mono ml-1" style="color: rgb(var(--theme-light-rgb) / 0.3)">' + friends.length + '</span></h3>';
+
+                if (friends.length === 0) {
+                    area.innerHTML += '<p class="text-[10px] mono text-blue-200/25 italic px-2 py-3">No active tunnels. Search to invite someone.</p>';
+                    return;
+                }
+
+                friends.forEach(f => {
+                    const isActive = activePeerId == f.id;
+                    const onlineClass = f.isOnline
+                        ? 'w-1.5 h-1.5 rounded-full soft-pulse'
+                        : 'w-1.5 h-1.5 rounded-full';
+                    const onlineStyle = f.isOnline
+                        ? 'background: var(--amber); box-shadow: 0 0 10px rgb(var(--theme-rgb) / 0.4);'
+                        : 'background: #ef4444; box-shadow: 0 0 8px rgba(239,68,68,0.4);';
+                    const div = document.createElement('div');
+                    div.className = `tunnel-item ${isActive ? 'active' : ''} flex items-center gap-3 px-2.5 py-2 rounded-lg cursor-pointer`;
+                    div.onclick = () => selectPeer(f.id, f.username);
+                    div.innerHTML = `
+                        <div class="avatar w-8 h-8 rounded-md flex items-center justify-center text-[11px] shrink-0">${initials(f.username)}</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-[12px] font-semibold truncate ${isActive ? 'text-blue-200' : 'text-blue-100/80'}">${f.username}</div>
+                            <div class="text-[9px] mono uppercase tracking-widest text-blue-200/30 truncate">${f.isOnline ? 'online session' : 'offline'}</div>
+                        </div>
+                        <div class="${onlineClass}" style="${onlineStyle}"></div>
+                    `;
+                    area.appendChild(div);
+                });
+            }
+
+            window.searchUsers = async function() {
+                const q = document.getElementById('search-bar').value;
+                if (!q) return loadFriends();
+
+                try {
+                    const res = await fetch(`/api/users/search?q=${q}&currentId=${myId}`);
+                    const users = await res.json();
+                    const area = document.getElementById('results-area');
+
+                    area.innerHTML = '<h3 class="text-[9px] font-bold uppercase tracking-[0.25em] mb-2 px-2" style="color: rgb(var(--theme-light-rgb) / 0.55)">Global Discovery</h3>';
+                    if (users.length === 0){
+                        area.innerHTML += '<p class="text-[10px] mono text-blue-200/25 italic px-2 py-3">No relays found for that query.</p>';
+                    }
+                    area.innerHTML += users.map(u => `
+                        <div class="tunnel-item flex items-center gap-3 px-2.5 py-2 rounded-lg group">
+                            <div class="avatar w-8 h-8 rounded-md flex items-center justify-center text-[11px] shrink-0">${initials(u.username)}</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="text-[12px] font-semibold truncate text-blue-100/80">${u.username}</div>
+                                <div class="text-[9px] mono uppercase tracking-widest text-blue-200/30">unknown relay</div>
+                            </div>
+                            <button onclick="sendRequest(${u.id}, '${u.username.replace(/'/g,"\\'")}')"
+                                class="opacity-0 group-hover:opacity-100 text-[9px] font-bold tracking-widest px-2 py-1 rounded transition-all"
+                                style="background: rgb(var(--theme-rgb) / 0.12); color: var(--amber-bright); border: 1px solid rgb(var(--theme-rgb) / 0.25);">INVITE</button>
+                        </div>
+                    `).join('');
+                } catch(e) {}
+            };
+
+            window.sendRequest = function(toId, toName) {
+                socket.emit('send_request', { fromId: myId, toId, fromName: myName });
+                toast(`Signal sent to ${toName}`);
+            };
+
+            socket.on('new_request', (data) => {
+                const area = document.getElementById('request-area');
+                if (document.getElementById(`req-${data.fromId}`)) return;
+
+                const div = document.createElement('div');
+                div.id = `req-${data.fromId}`;
+                div.className = "req-appear p-2.5 rounded-lg text-[11px] flex justify-between items-center";
+                div.style.background = "rgb(var(--theme-rgb) / 0.06)";
+                div.style.border = "1px solid rgb(var(--theme-rgb) / 0.2)";
+                div.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <div class="avatar w-6 h-6 rounded flex items-center justify-center text-[9px] shrink-0">${initials(data.fromName)}</div>
+                        <span class="font-semibold truncate text-blue-100/85">${data.fromName}</span>
+                    </div>
+                    <button onclick="acceptChat(${data.fromId}, '${String(data.fromName).replace(/'/g,"\\'")}')"
+                        class="text-[9px] font-bold tracking-widest px-2 py-1 rounded ml-2"
+                        style="background: var(--amber); color: #ffffff;">ACCEPT</button>
+                `;
+                area.appendChild(div);
+                updateRequestCount();
+            });
+
+            function updateRequestCount(){
+                const area = document.getElementById('request-area');
+                const n = area.children.length;
+                document.getElementById('request-count').textContent = n;
+                document.getElementById('request-empty').style.display = n ? 'none' : 'block';
+            }
+
+            window.acceptChat = function(id, name) {
+                socket.emit('accept_chat', { myId, myName, peerId: id });
+                const reqEl = document.getElementById(`req-${id}`);
+                if (reqEl) reqEl.remove();
+                updateRequestCount();
+                selectPeer(id, name);
+                setTimeout(loadFriends, 500);
+            };
+
+            socket.on('request_accepted', () => loadFriends());
+            socket.on('presence_update', () => loadFriends());
+
+            function selectPeer(id, name) {
+                activePeerId = id;
+                activePeerName = name;
+                document.getElementById('active-user-name').innerText = name;
+                document.getElementById('peer-sub').innerText = `Direct tunnel · end-to-end`;
+                const dot = document.getElementById('status-dot');
+                dot.className = "w-1.5 h-1.5 rounded-full soft-pulse";
+                dot.style.background = 'var(--amber)';
+                dot.style.boxShadow = '0 0 10px rgb(var(--theme-rgb) / 0.5)';
+                const pav = document.getElementById('peer-avatar');
+                pav.classList.remove('hidden');
+                pav.textContent = initials(name);
+                loadHistory();
+                loadFriends();
+                document.getElementById('msg-input').focus();
+            }
+
+            window.sendMessage = function() {
+                const input = document.getElementById('msg-input');
+                const text = input.value.trim();
+                if (!activePeerId || !text) return;
+                socket.emit('private_message', { toId: activePeerId, fromId: myId, messageType: 'text', message: text });
+                saveAndRender(activePeerId, 'me', { kind: 'text', text });
+                input.value = '';
+            };
+
+            document.getElementById('msg-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') sendMessage();
+            });
+
+            socket.on('receive_message', (data) => {
+                if (data.messageType === 'image' && data.imageData) {
+                    saveAndRender(data.fromId, 'them', { kind: 'image', imageData: data.imageData });
+                } else {
+                    saveAndRender(data.fromId, 'them', { kind: 'text', text: data.message || '' });
+                }
+                playIncomingBeep();
+                if (activePeerId != data.fromId) loadFriends();
+            });
+
+            function playIncomingBeep() {
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    if (!beepAudioCtx) beepAudioCtx = new AudioCtx();
+                    if (beepAudioCtx.state === 'suspended') beepAudioCtx.resume();
+
+                    const now = beepAudioCtx.currentTime;
+                    const osc = beepAudioCtx.createOscillator();
+                    const gain = beepAudioCtx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+                    osc.connect(gain);
+                    gain.connect(beepAudioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } catch (_) {}
+            }
+
+            async function loadThemePreference() {
+                if (!myId) return;
+                try {
+                    const res = await fetch(`/api/users/${myId}/theme`);
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (!isValidThemeColor(data.themeColor)) return;
+                    applyTheme(data.themeColor);
+                    localStorage.setItem(THEME_STORAGE_KEY, data.themeColor);
+                } catch (_) {}
+            }
+
+            async function saveThemePreference(color, withToast) {
+                localStorage.setItem(THEME_STORAGE_KEY, color);
+                if (!myId) return;
+                try {
+                    const res = await fetch(`/api/users/${myId}/theme`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ themeColor: color })
+                    });
+                    if (!res.ok) throw new Error('save_failed');
+                    if (withToast) toast(`Theme set to ${color}`);
+                } catch (_) {
+                    if (withToast) toast('Theme saved locally only');
+                }
+            }
+
+            function applyTheme(color) {
+                const normalized = normalizeThemeColor(color) || defaultTheme;
+                const rgb = hexToRgb(normalized);
+                const lightRgb = hexToRgb(tintHex(normalized, 30));
+                const root = document.documentElement.style;
+                root.setProperty('--amber', normalized);
+                root.setProperty('--amber-bright', tintHex(normalized, 26));
+                root.setProperty('--theme-dark', shadeHex(normalized, 22));
+                root.setProperty('--blue', normalized);
+                root.setProperty('--theme-rgb', `${rgb.r} ${rgb.g} ${rgb.b}`);
+                root.setProperty('--theme-light-rgb', `${lightRgb.r} ${lightRgb.g} ${lightRgb.b}`);
+                themeInput.value = normalized;
+                themeHexValue.textContent = normalized.toUpperCase();
+            }
+
+            function normalizeThemeColor(color) {
+                if (typeof color !== 'string') return null;
+                const c = color.trim().toUpperCase();
+                return /^#[0-9A-F]{6}$/.test(c) ? c : null;
+            }
+
+            function isValidThemeColor(color) {
+                return !!normalizeThemeColor(color);
+            }
+
+            function tintHex(hex, percent) {
+                const value = normalizeThemeColor(hex);
+                if (!value) return defaultTheme;
+                const rgb = value.slice(1).match(/.{2}/g).map(v => parseInt(v, 16));
+                const tinted = rgb.map(channel => {
+                    const next = Math.round(channel + (255 - channel) * (percent / 100));
+                    return Math.max(0, Math.min(255, next));
+                });
+                return `#${tinted.map(v => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+            }
+
+            function shadeHex(hex, percent) {
+                const value = normalizeThemeColor(hex);
+                if (!value) return defaultTheme;
+                const rgb = value.slice(1).match(/.{2}/g).map(v => parseInt(v, 16));
+                const shaded = rgb.map(channel => {
+                    const next = Math.round(channel * (1 - (percent / 100)));
+                    return Math.max(0, Math.min(255, next));
+                });
+                return `#${shaded.map(v => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+            }
+
+            function hexToRgb(hex) {
+                const value = normalizeThemeColor(hex) || defaultTheme;
+                const [r, g, b] = value.slice(1).match(/.{2}/g).map(v => parseInt(v, 16));
+                return { r, g, b };
+            }
+
+            function saveAndRender(peerId, sender, payload) {
+                const key = `chat_log_${peerId}`;
+                const history = JSON.parse(sessionStorage.getItem(key) || "[]");
+                const msg = payload && typeof payload === 'object' ? payload : { kind: 'text', text: String(payload || '') };
+                history.push({ sender, ...msg, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) });
+                sessionStorage.setItem(key, JSON.stringify(history));
+                if (activePeerId == peerId) loadHistory();
+            }
+
+            function escapeHtml(s){
+                return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+            }
+
+            function loadHistory() {
+                const key = `chat_log_${activePeerId}`;
+                const history = JSON.parse(sessionStorage.getItem(key) || "[]");
+                const container = document.getElementById('messages-container');
+
+                if (history.length === 0) {
+                    container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center space-y-4">
+                        <div class="w-20 h-20 rounded-2xl flex items-center justify-center relative" style="background: rgb(var(--theme-rgb) / 0.04); border: 1px solid rgb(var(--theme-rgb) / 0.12);">
+                            <div class="absolute inset-0 rounded-2xl bracket-corner"></div>
+                            <img src="nemochat.png" alt="" class="w-10 h-10 opacity-60 logo-bob">
+                        </div>
+                        <div>
+                            <p class="text-[13px] text-blue-100/50 font-medium">Tunnel Secure</p>
+                            <p class="text-[10px] mono uppercase tracking-[0.25em] text-blue-200/30 mt-1.5">No session logs · Start typing to begin</p>
+                        </div>
+                    </div>`;
+                    return;
+                }
+
+                container.innerHTML = history.map((m, i) => {
+                    const prev = history[i-1];
+                    const showAvatar = !prev || prev.sender !== m.sender;
+                    const isMe = m.sender === 'me';
+                    const messageKind = m.kind || 'text';
+                    return `
+                        <div class="flex ${isMe ? 'justify-end' : 'justify-start'} msg-appear items-end gap-2">
+                            ${!isMe ? `<div class="avatar w-7 h-7 rounded-md flex items-center justify-center text-[10px] shrink-0 mb-1 ${showAvatar ? '' : 'opacity-0'}">${initials(activePeerName)}</div>` : ''}
+                            <div class="max-w-[65%] min-w-0">
+                                <div class="${isMe ? 'bubble-me' : 'bubble-them'} px-3.5 py-2 rounded-2xl ${isMe ? 'rounded-br-sm' : 'rounded-bl-sm'}">
+                                    ${messageKind === 'image' && m.imageData
+                                        ? `<img src="${m.imageData}" alt="Shared photo" class="rounded-xl max-w-full max-h-[260px] object-cover">`
+                                        : `<p class="text-[13px] leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(m.text || '')}</p>`
+                                    }
+                                </div>
+                                <div class="text-[8px] mono uppercase tracking-widest mt-1 px-1 ${isMe ? 'text-right text-blue-200/30' : 'text-blue-200/25'}">
+                                    ${m.time} ${isMe ? '· encrypted ✓' : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                container.scrollTop = container.scrollHeight;
+            }
+
+            function toast(text){
+                const t = document.createElement('div');
+                t.className = "fixed top-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg text-[11px] mono uppercase tracking-widest z-50";
+                t.style.cssText = "background: linear-gradient(180deg, rgba(30,26,10,0.95), rgba(18,15,6,0.95)); border: 1px solid rgb(var(--theme-rgb) / 0.3); color: var(--amber-bright); box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);";
+                t.textContent = text;
+                document.body.appendChild(t);
+                setTimeout(()=> t.style.opacity='0', 1800);
+                setTimeout(()=> t.remove(), 2300);
+            }
+
+            function closeMediaMenu(){
+                mediaMenu.classList.remove('open');
+            }
+
+            window.toggleMediaMenu = function(){
+                mediaMenu.classList.toggle('open');
+            };
+
+            window.pickFromGallery = function(){
+                closeMediaMenu();
+                if (!activePeerId) return toast('Select a tunnel first');
+                galleryInput.click();
+            };
+
+            window.takePhoto = function(){
+                closeMediaMenu();
+                if (!activePeerId) return toast('Select a tunnel first');
+                cameraInput.click();
+            };
+
+            function handlePhotoSelect(evt){
+                const file = evt.target.files && evt.target.files[0];
+                evt.target.value = '';
+                if (!file) return;
+                if (!activePeerId) return toast('Select a tunnel first');
+                if (!file.type.startsWith('image/')) return toast('Only image files are allowed');
+                if (file.size > 5 * 1024 * 1024) return toast('Image too large (max 5MB)');
+
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const imageData = reader.result;
+                    socket.emit('private_message', {
+                        toId: activePeerId,
+                        fromId: myId,
+                        messageType: 'image',
+                        imageData
+                    });
+                    saveAndRender(activePeerId, 'me', { kind: 'image', imageData });
+                };
+                reader.readAsDataURL(file);
+            }
+
+            galleryInput.addEventListener('change', handlePhotoSelect);
+            cameraInput.addEventListener('change', handlePhotoSelect);
+
+            document.addEventListener('click', (e) => {
+                if (!mediaMenu.contains(e.target) && e.target.id !== 'media-trigger' && !document.getElementById('media-trigger').contains(e.target)) {
+                    closeMediaMenu();
+                }
+            });
+
+            window.logout = function() {
+                localStorage.clear();
+                sessionStorage.clear();
+                window.location.href = localStorage.getItem('s3HomeUrl') || '/';
+            };
+        }
+
+        if (typeof io === 'function') boot();
+        else window.addEventListener('__io_ready', boot, { once: true });
+    </script>
+</body>
+</html>

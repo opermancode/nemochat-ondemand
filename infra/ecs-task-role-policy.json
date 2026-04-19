@@ -1,0 +1,25 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SelfStop",
+      "Effect": "Allow",
+      "Action": "ecs:StopTask",
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "ecs:cluster": "arn:aws:ecs:ap-south-1:YOUR_ACCOUNT_ID:cluster/nemochat-cluster"
+        }
+      }
+    },
+    {
+      "Sid": "CloudWatchLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:ap-south-1:YOUR_ACCOUNT_ID:log-group:/ecs/nemochat:*"
+    }
+  ]
+}

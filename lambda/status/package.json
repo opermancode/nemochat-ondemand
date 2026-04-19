@@ -1,0 +1,8 @@
+{
+  "name": "nemochat-lambda-status",
+  "version": "1.0.0",
+  "dependencies": {
+    "@aws-sdk/client-ecs": "^3.600.0",
+    "@aws-sdk/client-ec2": "^3.600.0"
+  }
+}
